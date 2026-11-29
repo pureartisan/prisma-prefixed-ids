@@ -1,6 +1,6 @@
 # Releasing prisma-prefixed-ids
 
-How to publish a new version to npm. Pushing a version tag (`v*`) runs [`.github/workflows/release.yml`](../.github/workflows/release.yml), which builds, tests and **stages** the package on npm and creates a GitHub release. The version does not go live until a maintainer approves it with 2FA.
+How to publish a new version to npm. Pushing a version tag (`v*`), which [`tag-release.yml`](../.github/workflows/tag-release.yml) does for you after a version bump passes CI on `main`, runs [`.github/workflows/release.yml`](../.github/workflows/release.yml), which builds, tests and **stages** the package on npm and creates a GitHub release. The version does not go live until a maintainer approves it with 2FA.
 
 There is no npm token to create or rotate. The workflow authenticates to npm through GitHub OIDC as a *trusted publisher*.
 
@@ -26,7 +26,7 @@ Requirements the workflow already meets: Node 22.14 or newer, npm 11.15.0 or new
 
 ## Releasing a version
 
-Changes reach `main` through PRs, so the version bump goes through one too, and the tag is pushed after it merges.
+Changes reach `main` through PRs, so the version bump goes through one too. Once it is merged and CI passes, the tag is pushed for you.
 
 1. Branch from an up-to-date `main` and bump the version without tagging:
 
@@ -37,7 +37,9 @@ Changes reach `main` through PRs, so the version bump goes through one too, and 
    ```
 
 2. Commit, push and open a PR. Merge it.
-3. Tag the merged commit on `main` and push the tag:
+3. Nothing more to do: once CI passes on the merge commit, [`tag-release.yml`](../.github/workflows/tag-release.yml) tags it `vX.Y.Z` and starts the release workflow. It only releases when the `package.json` version is higher than the latest `v*` tag and that tag does not exist yet, so other merges to `main` do nothing.
+
+   If you need to tag by hand (for example after a failed run), tag the merged commit on `main` and push the tag:
 
    ```bash
    git checkout main && git pull

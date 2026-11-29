@@ -48,16 +48,18 @@ Use this package when you want self-describing IDs like `usr_…` and `org_…`,
 
 ### Need sortable IDs?
 
-The default nanoid IDs are random, so they don't sort by creation time and can fragment B-tree indexes on very large tables. If that matters, pass your own generator, for example ULID:
+The default nanoid IDs are random, so they don't sort by creation time and can fragment B-tree indexes on very large tables. If that matters, use the built-in time-ordered generator:
 
 ```typescript
-import { ulid } from "ulid";
+import { extendPrismaClient, sortableIdGenerator } from "prisma-prefixed-ids";
 
 const prisma = extendPrismaClient(new PrismaClient(), {
   prefixes: { User: "usr" },
-  idGenerator: (prefix) => `${prefix}_${ulid()}`,
+  idGenerator: sortableIdGenerator,
 });
 ```
+
+See [Sortable IDs](#sortable-ids) for details, or to use `ulid` or `uuidv7` instead.
 
 ## FAQ
 

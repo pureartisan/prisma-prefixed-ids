@@ -1,0 +1,56 @@
+name: Tag release
+
+# After CI passes on a push to main, if the version in package.json is higher than the latest release tag
+# (for example after merging a "chore: release X.Y.Z" PR), tags that commit vX.Y.Z and starts release.yml on
+# the tag. Waiting for CI means the build and the SQLite, MySQL and PostgreSQL test jobs have all passed
+# before anything is tagged. See docs/RELEASING.md.
+#
+# A tag pushed with the default GITHUB_TOKEN does not trigger release.yml's push event, so this starts it
+# with workflow_dispatch on the tag, the same way auto-release.yml does. Nothing is published here:
+# release.yml only stages the package on npm and a maintainer still approves it there with 2FA.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write   # push the tag
+  actions: write    # start release.yml
+
+concurrency:
+  group: tag-release
+
+jobs:
+  tag:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0   # needs the existing tags
+
+      - name: Tag the new version and start the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          new="$(node -p "require('./package.json').version")"
+          last="$(git tag --list 'v*' | sed 's/^v//' | sort -V | tail -1)"
+          echo "Latest release tag: ${last:-none}, package.json version: $new" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if git rev-parse -q --verify "refs/tags/v$new" >/dev/null; then
+            echo "::notice::Tag v$new already exists, nothing to release."
+            exit 0
+          fi
+          # Only a version that goes up releases; sort -V puts the higher version last.
+          if [ -n "$last" ] && [ "$(printf '%s\n%s\n' "$last" "$new" | sort -V | tail -1)" != "$new" ]; then
+            echo "::notice::$new is lower than the latest release v$last, not releasing."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag "v$new"
+          git push origin "v$new"
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "v$new"

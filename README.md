@@ -321,12 +321,53 @@ const extendedPrismaWithFunction = extendPrismaClient(prisma, {
 });
 ```
 
+## Sortable IDs
+
+The default IDs are fully random, so sorting by `id` tells you nothing about creation order. If you want IDs that sort by creation time, use the built-in `sortableIdGenerator`:
+
+```typescript
+import { extendPrismaClient, sortableIdGenerator } from 'prisma-prefixed-ids';
+
+const extendedPrisma = extendPrismaClient(prisma, {
+  prefixes: { User: 'usr', Post: 'pst' },
+  idGenerator: sortableIdGenerator,
+});
+
+// e.g. 'usr_01hf3m8k2q5v9x7c4n6p0d1ztw'
+```
+
+Each ID is the prefix followed by 26 characters: a 48-bit millisecond timestamp (10 characters) and 80 random bits (16 characters), in the same layout as [ULID](https://github.com/ulid/spec). It has no dependencies.
+
+- **Ordering:** IDs sort chronologically, and IDs created in the same millisecond by one process are strictly increasing (so `createMany` batches keep their order). Across multiple processes, ordering is only accurate to the millisecond.
+- **Collation-safe:** the alphabet is lowercase Crockford base32, in ASCII order. It sorts correctly under any database collation, including case-insensitive ones such as the MySQL default. The default mixed-case alphabet does **not** have this property, and neither would a base62 timestamp.
+- **Benefits:** `ORDER BY id` gives creation order, keyset pagination works on `id` alone, and inserts into a primary-key index stay roughly append-only.
+- **Trade-off:** the creation time can be read from any ID. Don't use this if that is sensitive.
+- **Existing data:** it only affects newly created records. Old and new IDs can live in the same column, but old IDs will not interleave by time.
+
+Use `createSortableIdGenerator()` if you need your own instance (for example with a custom clock via `{ now }`).
+
+### Using another sortable ID library
+
+Any function with the signature `(prefix: string) => string` works, so you can use a library such as [`ulid`](https://www.npmjs.com/package/ulid) or [`uuidv7`](https://www.npmjs.com/package/uuidv7) instead:
+
+```typescript
+import { ulid } from 'ulid';
+
+const extendedPrisma = extendPrismaClient(prisma, {
+  prefixes: { User: 'usr' },
+  // ULID is uppercase; lowercase it so ordering is the same in case-insensitive collations
+  idGenerator: (prefix) => `${prefix}_${ulid().toLowerCase()}`,
+});
+```
+
+Keep the casing consistent within a column. If you mix upper and lower case, use a case-sensitive collation (for example `COLLATE "C"` in Postgres or `utf8mb4_bin` in MySQL) on the `id` column.
+
 ## Configuration Options
 
 The extension accepts the following configuration:
 
 - `prefixes`: Either an object mapping model names to prefixes, or a function that returns a prefix for a given model name (required)
-- `idGenerator`: A function that generates IDs (optional, defaults to using nanoid)
+- `idGenerator`: A function that generates IDs (optional, defaults to random IDs using nanoid; see [Sortable IDs](#sortable-ids) for time-ordered IDs)
 
 ### Prefixes Configuration
 

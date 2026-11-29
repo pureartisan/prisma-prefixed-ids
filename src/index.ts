@@ -463,3 +463,88 @@ export function getModelNames(prismaClient: PrismaClientLike): string[] {
 
   return dmmf.datamodel.models.map((model: any) => model.name);
 }
+
+/**
+ * Time-sortable ID generation (ULID layout, zero dependencies).
+ *
+ * Each ID body is 26 characters: a 10 character timestamp (48-bit
+ * millisecond Unix time) followed by 16 random characters (80 bits), encoded
+ * with Crockford's base32 in lowercase.
+ *
+ * The alphabet is single-case and in ASCII order, so IDs sort chronologically
+ * under any database collation (including case-insensitive ones such as the
+ * MySQL default). IDs created within the same millisecond by one generator
+ * are strictly increasing.
+ */
+
+const ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
+const TIME_LENGTH = 10;
+const RANDOM_LENGTH = 16;
+
+export interface SortableIdGeneratorOptions {
+  /** Clock returning Unix time in milliseconds. Defaults to `Date.now`. */
+  now?: () => number;
+}
+
+const randomDigits = (): number[] => {
+  const bytes = new Uint8Array(RANDOM_LENGTH);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte & 31);
+};
+
+const encodeTime = (time: number): string => {
+  let out = "";
+  for (let i = 0; i < TIME_LENGTH; i++) {
+    out = ALPHABET[time % 32] + out;
+    time = Math.floor(time / 32);
+  }
+  return out;
+};
+
+/** Increments the digits in place; returns false if they overflowed. */
+const increment = (digits: number[]): boolean => {
+  for (let i = digits.length - 1; i >= 0; i--) {
+    if (digits[i] < 31) {
+      digits[i]++;
+      return true;
+    }
+    digits[i] = 0;
+  }
+  return false;
+};
+
+/**
+ * Creates an `idGenerator` for `extendPrismaClient` that produces
+ * `<prefix>_<26 char sortable id>`. Each call returns an independent
+ * generator with its own monotonic state.
+ */
+export const createSortableIdGenerator = (
+  options: SortableIdGeneratorOptions = {},
+): ((prefix: string) => string) => {
+  const now = options.now ?? Date.now;
+  let lastTime = -1;
+  let lastRandom: number[] = [];
+
+  return (prefix: string): string => {
+    // Never go backwards, even if the clock does.
+    let time = Math.max(Math.floor(now()), lastTime);
+
+    if (time === lastTime) {
+      if (!increment(lastRandom)) {
+        // Exhausted 80 bits within one millisecond: move to the next one.
+        time++;
+        lastRandom = randomDigits();
+      }
+    } else {
+      lastRandom = randomDigits();
+    }
+    lastTime = time;
+
+    return `${prefix}_${encodeTime(time)}${lastRandom
+      .map((digit) => ALPHABET[digit])
+      .join("")}`;
+  };
+};
+
+/** Shared sortable generator: `idGenerator: sortableIdGenerator`. */
+export const sortableIdGenerator = /* @__PURE__ */ createSortableIdGenerator();

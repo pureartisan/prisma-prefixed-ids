@@ -9,8 +9,10 @@ name: Auto release
 #   gh variable delete AUTO_RELEASE              # off
 # A manual run always goes ahead, whatever the variable says.
 #
-# This only bumps the version and pushes the tag. Release.yml then stages the package on npm,
-# and a maintainer still approves it there with 2FA (see docs/RELEASING.md).
+# The ruleset on main only accepts changes through pull requests, so this opens a "chore: release X.Y.Z"
+# PR with the version bump instead of pushing to main. Once a maintainer merges it and CI passes on main,
+# tag-release.yml tags the commit and starts release.yml, which stages the package on npm for a
+# maintainer to approve with 2FA (see docs/RELEASING.md).
 on:
   schedule:
     - cron: "0 7 * * *"   # 07:00 UTC daily
@@ -22,8 +24,9 @@ on:
         default: false
 
 permissions:
-  contents: write   # push the version bump and the tag
-  actions: write    # start release.yml (a tag pushed with GITHUB_TOKEN does not trigger it)
+  contents: write        # push the release branch
+  pull-requests: write   # open the release PR
+  actions: write         # start CI on the release branch (a PR opened with GITHUB_TOKEN does not trigger it)
 
 concurrency:
   group: auto-release
@@ -54,6 +57,7 @@ jobs:
             echo "Runtime dependency updates since then:"
             echo "${updates:-none}"
           } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "LAST_RELEASE=$last" >> "$GITHUB_ENV"
           if [ -n "$updates" ]; then
             echo "release=true" >> "$GITHUB_OUTPUT"
           elif [ "$FORCE" = true ] && [ "$(git rev-list --count "$range")" -gt 0 ]; then
@@ -63,21 +67,39 @@ jobs:
             echo "::notice::Nothing to release."
           fi
 
-      - name: Bump the patch version and tag it
-        id: bump
+      - name: Open a release PR with the patch version bump
         if: steps.check.outputs.release == 'true'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          version="$(npm version patch --no-git-tag-version)"
-          git commit -am "chore: release ${version#v}"
-          git tag "$version"
-          git push origin HEAD:main "$version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Start the release workflow on the new tag
-        if: steps.check.outputs.release == 'true'
-        run: gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$VERSION"
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          version="$(npm version patch --no-git-tag-version)"
+          branch="release/${version#v}"
+
+          if git rev-parse -q --verify "refs/tags/$version" >/dev/null; then
+            echo "::error::Tag $version already exists but main is still on an earlier version. Delete the stray tag or bump past it."
+            exit 1
+          fi
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "::notice::$branch already exists; merge or close its PR first." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit -am "chore: release ${version#v}"
+          git push origin "$branch"
+
+          {
+            echo "Bumps the version to ${version#v}."
+            echo
+            echo "Merging this tags the merge commit \`$version\` once CI passes on main, which stages the release on npm for approval."
+            echo
+            echo "Runtime dependency updates since the last release:"
+            echo
+            git log --format='- %s' "${LAST_RELEASE:+$LAST_RELEASE..}origin/main" | grep -E '^- chore\(deps\):' || echo "- none (forced release)"
+          } > "$RUNNER_TEMP/body.md"
+
+          url="$(gh pr create --base main --head "$branch" --title "chore: release ${version#v}" --body-file "$RUNNER_TEMP/body.md")"
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
+          echo "Opened $url" | tee -a "$GITHUB_STEP_SUMMARY"

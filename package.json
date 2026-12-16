@@ -98,5 +98,10 @@
   },
   "prisma": {
     "schema": "tests/prisma/schema.prisma"
+  },
+  "overrides": {
+    "effect": "^3.22.6",
+    "glob": "^14.0.9",
+    "minimatch": "^11.0.13"
   }
 }

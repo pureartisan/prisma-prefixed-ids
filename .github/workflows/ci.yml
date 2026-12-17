@@ -5,6 +5,7 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:   # auto-release.yml starts CI on its release PR branch, which GITHUB_TOKEN pushes do not trigger
 
 permissions:
   contents: read

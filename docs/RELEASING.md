@@ -80,11 +80,11 @@ gh workflow run auto-release.yml -R pureartisan/prisma-prefixed-ids
 gh workflow run auto-release.yml -R pureartisan/prisma-prefixed-ids -f force=true
 ```
 
-When it releases, it bumps the patch version, commits `chore: release X.Y.Z` to `main`, pushes the tag and starts `release.yml` on it. The run summary lists the updates that were found, or says why nothing was released.
+When there is something to release, it bumps the patch version on a `release/X.Y.Z` branch and opens a `chore: release X.Y.Z` PR listing the updates, then starts CI on that branch (a PR opened by the workflow token does not trigger CI on its own). Merge the PR to release: once CI passes on `main`, [`tag-release.yml`](../.github/workflows/tag-release.yml) tags the merge commit and starts `release.yml`, the same as a manual release. If a release PR from an earlier run is still open, later runs leave it alone until it is merged or closed. The run summary links the PR, or says why nothing was released.
 
 This does not publish to the public registry on its own. `release.yml` still only **stages** the version on npm, and you approve it with 2FA as described below. Reject a staged version you do not want.
 
-It pushes straight to `main`, which only works while `main` has no branch protection or ruleset that blocks the GitHub Actions bot. GitHub also pauses scheduled workflows after 60 days without repository activity; a manual run or any push re-enables them.
+Nothing is pushed to `main` directly, so this works with the ruleset that requires changes to go through PRs. GitHub pauses scheduled workflows after 60 days without repository activity; a manual run or any push re-enables them.
 
 ## What the workflow does
 
@@ -149,7 +149,8 @@ The tarball should contain `dist/`, `README.md`, `LICENSE` and `package.json`, a
 | `npm stage` is not a command | npm is older than 11.15.0. The workflow updates npm; check that step ran. |
 | Provenance error | The repo must be public, the runner GitHub-hosted, and the workflow must keep `id-token: write`. |
 | Run succeeded but `npm view` shows the old version | The version is staged and waiting for approval. See "Approve the staged version". |
-| Auto release fails to push to `main` | Branch protection blocks the GitHub Actions bot. Allow it to bypass, or release manually. |
+| Auto release fails with "Tag vX.Y.Z already exists" | A tag was pushed for a version that never reached `main`. If that version is not on npm, delete the tag (`git push origin :refs/tags/vX.Y.Z`) and run it again. |
+| Auto release cannot open the PR | Under **Settings → Actions → General → Workflow permissions**, allow GitHub Actions to create pull requests. |
 
 Re-do a tag that **failed before staging** (safe because nothing reached npm):
 

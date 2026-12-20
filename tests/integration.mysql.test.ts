@@ -1,11 +1,14 @@
 import { beforeAll, afterAll, beforeEach, describe, it, expect, jest } from '@jest/globals';
-import { config } from 'dotenv';
 import { PrismaClient } from './client-mysql';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { extendPrismaClient } from '../src/index';
 
-// Load environment variables from .env file
-config();
+// Load environment variables from .env file, if there is one
+try {
+  process.loadEnvFile();
+} catch (error) {
+  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+}
 
 // Mock nanoid to avoid ESM issues and ensure unique IDs
 let globalCounter = 1;

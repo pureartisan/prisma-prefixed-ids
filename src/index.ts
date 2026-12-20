@@ -1,5 +1,3 @@
-import { customAlphabet } from "nanoid";
-
 // Define ModelName type based on Prisma's model names
 export type ModelName = string;
 
@@ -20,13 +18,30 @@ export type PrefixConfig<ModelName extends string> = {
   idGenerator?: (prefix: string) => string;
 };
 
-const defaultIdGenerator = (prefix: string): string => {
-  const nanoid = customAlphabet(
-    "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
-    24,
-  );
-  return `${prefix}_${nanoid()}`;
+const ID_ALPHABET =
+  "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const ID_LENGTH = 24;
+
+/**
+ * Generates a random string from ID_ALPHABET using the Web Crypto API
+ * (available in Node 19+, Deno, Bun, browsers and edge runtimes).
+ * Each byte is masked to 6 bits (0-63) and values outside the alphabet are
+ * rejected, so every character is equally likely (no modulo bias).
+ */
+const randomId = (): string => {
+  let id = "";
+  while (id.length < ID_LENGTH) {
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(32));
+    for (let i = 0; i < bytes.length && id.length < ID_LENGTH; i++) {
+      const index = bytes[i] & 63;
+      if (index < ID_ALPHABET.length) id += ID_ALPHABET[index];
+    }
+  }
+  return id;
 };
+
+const defaultIdGenerator = (prefix: string): string =>
+  `${prefix}_${randomId()}`;
 
 type QueryArgs = {
   args: any;

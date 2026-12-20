@@ -68,8 +68,7 @@
   "author": "Prageeth Silva <prageeth@codemode.com.au>",
   "license": "MIT",
   "dependencies": {
-    "@prisma/client": "^6.0.0 || ^7.0.0",
-    "nanoid": "^6.0.1"
+    "@prisma/client": "^6.0.0 || ^7.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

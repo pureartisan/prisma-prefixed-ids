@@ -10,6 +10,11 @@ updates:
     commit-message:
       prefix: "chore(deps)"
       prefix-development: "chore(deps-dev)"
+    ignore:
+      # TypeScript 7 (the Go compiler) isn't supported by typescript-eslint (<6.1) or
+      # ts-jest (<7) yet, so npm ci fails on it. Remove once both support it. See #67.
+      - dependency-name: typescript
+        versions: [">=7.0.0"]
     groups:
       runtime-dependencies:
         dependency-type: production

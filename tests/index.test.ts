@@ -70,11 +70,6 @@ const createMockPrismaClient = (): PrismaClientLike => ({
   _dmmf: mockDMMF,
 });
 
-// Mock nanoid
-jest.mock("nanoid", () => ({
-  customAlphabet: jest.fn().mockImplementation(() => () => "mock_nanoid_value"),
-}));
-
 describe("PrefixedIdsExtension", () => {
   let prisma: PrismaClientLike;
   const mockQuery = jest.fn((args: any) => Promise.resolve(args));

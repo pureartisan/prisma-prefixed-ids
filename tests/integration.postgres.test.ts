@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeAll, afterAll, beforeEach, describe, it, expect } from '@jest/globals';
 import { config } from 'dotenv';
 import { PrismaClient } from './client-postgres';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -6,14 +6,6 @@ import { extendPrismaClient } from '../src/index';
 
 // Load environment variables from .env file
 config();
-
-// Mock nanoid to avoid ESM issues and ensure unique IDs
-let globalCounter = 1;
-jest.mock('nanoid', () => ({
-  customAlphabet: jest.fn().mockImplementation(() => {
-    return () => `test_id_${globalCounter++}_${Date.now()}`;
-  }),
-}));
 
 // Integration tests with real PostgreSQL database
 describe('PostgreSQL Integration Tests - Nested Create with Arrays', () => {

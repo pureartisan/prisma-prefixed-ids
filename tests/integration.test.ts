@@ -1,15 +1,7 @@
-import { beforeAll, afterAll, beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeAll, afterAll, beforeEach, describe, it, expect } from '@jest/globals';
 import { PrismaClient } from './client';
 import { PrismaLibSql } from '@prisma/adapter-libsql';
 import { extendPrismaClient } from '../src/index';
-
-// Mock nanoid to avoid ESM issues and ensure unique IDs
-let globalCounter = 1;
-jest.mock('nanoid', () => ({
-  customAlphabet: jest.fn().mockImplementation(() => {
-    return () => `test_id_${globalCounter++}_${Date.now()}`;
-  }),
-}));
 
 // Integration tests with real SQLite database
 describe('Integration Tests - Prisma Prefixed IDs', () => {

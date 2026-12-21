@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeAll, afterAll, beforeEach, describe, it, expect } from '@jest/globals';
 import { PrismaClient } from './client-mysql';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { extendPrismaClient } from '../src/index';
@@ -9,14 +9,6 @@ try {
 } catch (error) {
   if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
 }
-
-// Mock nanoid to avoid ESM issues and ensure unique IDs
-let globalCounter = 1;
-jest.mock('nanoid', () => ({
-  customAlphabet: jest.fn().mockImplementation(() => {
-    return () => `test_id_${globalCounter++}_${Date.now()}`;
-  }),
-}));
 
 // Integration tests with real MySQL database
 describe('MySQL Integration Tests - Nested Create with Arrays', () => {

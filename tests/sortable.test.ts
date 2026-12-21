@@ -1,7 +1,5 @@
 import { jest } from "@jest/globals";
 
-jest.mock("nanoid", () => ({ customAlphabet: jest.fn() }));
-
 import {
   createSortableIdGenerator,
   sortableIdGenerator,

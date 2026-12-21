@@ -1,11 +1,14 @@
 import { beforeAll, afterAll, beforeEach, describe, it, expect } from '@jest/globals';
-import { config } from 'dotenv';
 import { PrismaClient } from './client-postgres';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { extendPrismaClient } from '../src/index';
 
-// Load environment variables from .env file
-config();
+// Load environment variables from .env file, if there is one
+try {
+  process.loadEnvFile();
+} catch (error) {
+  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+}
 
 // Integration tests with real PostgreSQL database
 describe('PostgreSQL Integration Tests - Nested Create with Arrays', () => {

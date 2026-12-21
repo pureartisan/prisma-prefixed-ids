@@ -27,7 +27,7 @@ npm run test:mysql
 - Real database tests using MySQL
 - Requires `DATABASE_URL` environment variable to be set
 - Tests specific scenarios like nested create with arrays (createMany in disguise)
-- Automatically loads environment variables from `.env` file using `dotenv`
+- Automatically loads environment variables from a `.env` file, if present, using Node's built-in `process.loadEnvFile()`
 
 ### PostgreSQL Integration Tests
 ```bash
@@ -36,7 +36,7 @@ npm run test:postgres
 - Real database tests using PostgreSQL
 - Requires `DATABASE_URL` environment variable to be set
 - Tests specific scenarios like nested create with arrays (createMany in disguise)
-- Automatically loads environment variables from `.env` file using `dotenv`
+- Automatically loads environment variables from a `.env` file, if present, using Node's built-in `process.loadEnvFile()`
 
 ### Run All Tests
 ```bash
@@ -45,7 +45,7 @@ npm test
 
 ## Environment Variables
 
-This project uses `dotenv` to load environment variables from `.env` files. This is especially useful for MySQL integration tests.
+The MySQL and PostgreSQL integration tests load a `.env` file with Node's built-in `process.loadEnvFile()` (no extra package). Variables already set in your shell take precedence over the file. This is especially useful for MySQL integration tests.
 
 ### Setting Up Environment Variables
 

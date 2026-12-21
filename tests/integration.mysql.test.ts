@@ -1,11 +1,14 @@
 import { beforeAll, afterAll, beforeEach, describe, it, expect } from '@jest/globals';
-import { config } from 'dotenv';
 import { PrismaClient } from './client-mysql';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { extendPrismaClient } from '../src/index';
 
-// Load environment variables from .env file
-config();
+// Load environment variables from .env file, if there is one
+try {
+  process.loadEnvFile();
+} catch (error) {
+  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+}
 
 // Integration tests with real MySQL database
 describe('MySQL Integration Tests - Nested Create with Arrays', () => {

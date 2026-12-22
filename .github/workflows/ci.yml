@@ -200,9 +200,40 @@ jobs:
     - name: Run SQLite integration tests
       run: npm run test:integration 
 
+  types-compat:
+    # The package is built with the repo's TypeScript, but users compile against dist/index.d.ts with their
+    # own. Check it with the oldest TypeScript a supported Prisma allows (Prisma 6 needs >=5.1, Prisma 7
+    # >=5.4) and the latest 5.x, so syntax that only newer TypeScript understands can't slip into the types.
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        typescript-version: ['5.1', '5']
+
+    steps:
+    - uses: actions/checkout@v7.0.1
+
+    - name: Use Node.js 22.x
+      uses: actions/setup-node@v7.1.0
+      with:
+        node-version: 22.x
+        cache: 'npm'
+
+    - name: Install dependencies and build
+      run: npm ci   # the prepare script builds dist/
+
+    - name: Type-check dist/index.d.ts with TypeScript ${{ matrix.typescript-version }}
+      run: |
+        # Outside the repo, so the repo's own TypeScript and tsconfig are not picked up
+        dir="$(mktemp -d)"
+        cp dist/index.d.ts "$dir/"
+        cd "$dir"
+        npx -y -p typescript@${{ matrix.typescript-version }} tsc --version
+        npx -y -p typescript@${{ matrix.typescript-version }} tsc --noEmit --strict index.d.ts
+
   automerge-dependabot:
     # Merges Dependabot minor/patch bumps once every job above has passed
-    needs: [build, mysql-tests, postgres-tests, sqlite-tests]
+    needs: [build, types-compat, mysql-tests, postgres-tests, sqlite-tests]
     if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest
 
